@@ -750,7 +750,7 @@ fn float_div(a: f64, b: f64) -> f64 {
         raise_builtin(
             EXCEPTION_TYPE_ZERO_DIV_ERROR,
             "ZeroDivisionError",
-            "float division by zero",
+            "division by zero",
         );
         return 0.0;
     }
@@ -771,7 +771,7 @@ fn float_divmod(a: f64, b: f64) -> (f64, f64) {
         raise_builtin(
             EXCEPTION_TYPE_ZERO_DIV_ERROR,
             "ZeroDivisionError",
-            "float floor division or modulo by zero",
+            "division by zero",
         );
         return (0.0, 0.0);
     }
@@ -3274,24 +3274,36 @@ mod tests {
     #[test]
     fn float_div_rejects_a_zero_divisor() {
         // D-173: float division by zero now sets the exception flag
-        // instead of panicking.
-        pycc_rt_exception_clear();
-        let result = float_div(1.0, -0.0);
-        assert_eq!(pycc_rt_exception_active(), 1);
-        assert_eq!(result, 0.0);
-        pycc_rt_exception_clear();
+        // instead of panicking. #1303: the message is CPython 3.14.7's
+        // "division by zero" for both true division and float `//`/`%`.
+        for divisor in [0.0, -0.0] {
+            pycc_rt_exception_clear();
+            let result = float_div(1.0, divisor);
+            assert_eq!(pycc_rt_exception_active(), 1);
+            assert_eq!(result, 0.0);
+            let (tag, message) = pending_tag_and_message();
+            assert_eq!(tag, EXCEPTION_TYPE_ZERO_DIV_ERROR, "{message}");
+            assert_eq!(message, "division by zero");
+            pycc_rt_exception_clear();
+        }
     }
 
     #[test]
     fn float_divmod_rejects_a_zero_divisor() {
         // D-173: float floor division/modulo by zero now sets the
-        // exception flag instead of panicking.
-        pycc_rt_exception_clear();
-        let (q, r) = float_divmod(1.0, 0.0);
-        assert_eq!(pycc_rt_exception_active(), 1);
-        assert_eq!(q, 0.0);
-        assert_eq!(r, 0.0);
-        pycc_rt_exception_clear();
+        // exception flag instead of panicking. #1303: same message as true
+        // division, matching CPython 3.14.7.
+        for divisor in [0.0, -0.0] {
+            pycc_rt_exception_clear();
+            let (q, r) = float_divmod(1.0, divisor);
+            assert_eq!(pycc_rt_exception_active(), 1);
+            assert_eq!(q, 0.0);
+            assert_eq!(r, 0.0);
+            let (tag, message) = pending_tag_and_message();
+            assert_eq!(tag, EXCEPTION_TYPE_ZERO_DIV_ERROR, "{message}");
+            assert_eq!(message, "division by zero");
+            pycc_rt_exception_clear();
+        }
     }
 
     #[test]
